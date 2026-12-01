@@ -88,7 +88,7 @@ final class SessionRecorder: ObservableObject {
         // 내렸다 올려도 포그라운드 복귀로 여기에 오는데, 그때 연장을 끄면 시트를 띄운 채
         // 계속 일하던 시간이 사라진다(§6-7). 실제로 세션이 끝나고 자동 잠금으로 화면이
         // 꺼졌다가 켜는 순간 제목이 `N분 집중 완료` 로 바뀌었다. 자리를 비운 경우는
-        // 90분 상한(`SessionExtension`)이 막는다.
+        // 60분 상한(`SessionExtension`)이 막는다.
         //
         // `memoPrompt` 는 메모리에만 있으므로, 앱을 새로 띄워 되살린 회고는 여기 걸리지 않는다.
         if isFresh, memoPrompt?.id == pending.sessionID { return }
