@@ -253,7 +253,7 @@ final class TimerEngineTests: XCTestCase {
 
     // MARK: - 다이얼 설정 (§4.1)
 
-    /// 설정 시간은 1분에서 90분 사이로 잘린다 (§4.1).
+    /// 설정 시간은 1분에서 60분 사이로 잘린다 (§4.1).
     func testPlannedMinutesAreClamped() {
         var engine = TimerEngine(plannedMinutes: 25)
 
@@ -263,21 +263,21 @@ final class TimerEngineTests: XCTestCase {
         engine.setPlannedMinutes(-5, at: t0)
         XCTAssertEqual(engine.plannedMinutes, 1)
 
-        engine.setPlannedMinutes(91, at: t0)
-        XCTAssertEqual(engine.plannedMinutes, 90)
-
-        engine.setPlannedMinutes(75, at: t0)
-        XCTAssertEqual(engine.plannedMinutes, 75, "60분을 넘어도 잘리지 않아야 한다")
+        engine.setPlannedMinutes(61, at: t0)
+        XCTAssertEqual(engine.plannedMinutes, 60)
 
         engine.setPlannedMinutes(37, at: t0)
         XCTAssertEqual(engine.plannedMinutes, 37)
+
+        engine.setPlannedMinutes(60, at: t0)
+        XCTAssertEqual(engine.plannedMinutes, 60, "최대값 자체는 그대로 받아야 한다")
     }
 
     /// 생성자도 같은 범위로 잘린다.
     func testInitializerClampsMinutes() {
         XCTAssertEqual(TimerEngine(plannedMinutes: 0).plannedMinutes, 1)
-        XCTAssertEqual(TimerEngine(plannedMinutes: 900).plannedMinutes, 90)
-        XCTAssertEqual(TimerEngine(plannedMinutes: 90).plannedMinutes, 90)
+        XCTAssertEqual(TimerEngine(plannedMinutes: 900).plannedMinutes, 60)
+        XCTAssertEqual(TimerEngine(plannedMinutes: 60).plannedMinutes, 60)
     }
 
     /// §4.1 — 일시정지 중 다이얼을 돌리면 기존 세션이 §6-4 규칙대로 정리되고
@@ -310,19 +310,19 @@ final class TimerEngineTests: XCTestCase {
 
     /// 부채꼴 비율은 언제나 한 바퀴(= `maximumMinutes`) 기준이다.
     func testDialFractionIsRelativeToOneFullTurn() {
-        var engine = TimerEngine(plannedMinutes: 90)
+        var engine = TimerEngine(plannedMinutes: 60)
         XCTAssertEqual(engine.dialFraction(at: t0), 1.0, accuracy: 0.0001, "최대값은 한 바퀴 전체")
 
-        engine = TimerEngine(plannedMinutes: 45)
-        XCTAssertEqual(engine.dialFraction(at: t0), 0.5, accuracy: 0.0001, "45분은 반 바퀴")
+        engine = TimerEngine(plannedMinutes: 30)
+        XCTAssertEqual(engine.dialFraction(at: t0), 0.5, accuracy: 0.0001, "30분은 반 바퀴")
 
-        engine = TimerEngine(plannedMinutes: 60)
-        XCTAssertEqual(engine.dialFraction(at: t0), 2.0 / 3.0, accuracy: 0.0001, "60분은 2/3 바퀴")
+        engine = TimerEngine(plannedMinutes: 45)
+        XCTAssertEqual(engine.dialFraction(at: t0), 0.75, accuracy: 0.0001, "45분은 3/4 바퀴")
 
         engine = TimerEngine(plannedMinutes: 30)
         engine.start(at: t0)
-        // 1800초 중 900초 지남 → 남은 900초 = 90분의 1/6
-        XCTAssertEqual(engine.dialFraction(at: at(900)), 1.0 / 6.0, accuracy: 0.0001)
+        // 1800초 중 900초 지남 → 남은 900초 = 60분의 1/4
+        XCTAssertEqual(engine.dialFraction(at: at(900)), 0.25, accuracy: 0.0001)
         XCTAssertEqual(engine.dialFraction(at: at(1800)), 0.0, accuracy: 0.0001)
     }
 
@@ -395,6 +395,32 @@ final class TimerEngineTests: XCTestCase {
             RunningState(sessionID: UUID(), startAt: t0, plannedSeconds: 40 * 60)
         )
         XCTAssertEqual(engine.plannedMinutes, 40)
+    }
+
+    /// 다이얼 최대값이 줄어든 버전으로 올라온 직후에는, 그 전에 시작한 세션이
+    /// 한 바퀴보다 긴 설정 시간을 들고 되살아날 수 있다 (90분 → 60분으로 되돌린 때).
+    /// 돌던 세션은 원래 길이로 끝나야 하고, 끝난 뒤 쉬는 다이얼만 한 바퀴 안으로 돌아온다.
+    func testRestoredSessionLongerThanOneTurnKeepsLengthThenClampsWhenIdle() throws {
+        let longer = (TimerEngine.maximumMinutes + 30) * 60
+        let state = RunningState(sessionID: UUID(), startAt: t0, plannedSeconds: longer)
+
+        var completed = TimerEngine(plannedMinutes: 25)
+        completed.restore(state)
+        XCTAssertEqual(completed.remainingSeconds(at: t0), longer, "돌던 세션을 자르면 안 된다")
+        XCTAssertEqual(completed.dialFraction(at: t0), 1.0, accuracy: 0.0001, "부채꼴은 한 바퀴에서 멈춘다")
+
+        let record = try XCTUnwrap(completed.completeIfElapsed(at: at(TimeInterval(longer))))
+        XCTAssertEqual(record.plannedSeconds, longer)
+        XCTAssertEqual(record.actualSeconds, longer)
+        XCTAssertEqual(completed.plannedMinutes, TimerEngine.maximumMinutes)
+
+        // 중간에 멈춘 경우도 같다.
+        var stopped = TimerEngine(plannedMinutes: 25)
+        stopped.restore(state)
+        let partial = try XCTUnwrap(stopped.stop(at: at(600)))
+        XCTAssertEqual(partial.plannedSeconds, longer)
+        XCTAssertEqual(partial.actualSeconds, 600)
+        XCTAssertEqual(stopped.plannedMinutes, TimerEngine.maximumMinutes)
     }
 
     /// 진행 상태는 Codable 로 왕복한다 (M3 에서 App Group UserDefaults 에 저장).

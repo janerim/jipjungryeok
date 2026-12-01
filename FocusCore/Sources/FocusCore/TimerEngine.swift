@@ -26,7 +26,11 @@ public struct TimerEngine: Equatable, Sendable {
     /// 이 상수를 바꾸면 다이얼 전체가 재조정된다. 각도 계산(`DialGeometry`)과
     /// 부채꼴 비율(`dialFraction`)이 전부 여기서 나오므로, 다른 곳에 숫자를
     /// 직접 적지 말 것. 눈금·라벨 간격만 `DialView` 가 따로 정한다.
-    public static let maximumMinutes = 90
+    ///
+    /// 한때 90분이었다. 60분으로 되돌린 이유는, 계획한 시간이 끝난 뒤에도 이어서 일한
+    /// 만큼은 어차피 세션에 더해지기 때문이다(§6-7, `SessionExtension`). 긴 세션을
+    /// 다이얼이 미리 담아 둘 필요가 없고, 60분이면 시계 문자판과 분이 그대로 맞는다.
+    public static let maximumMinutes = 60
 
     /// §6-4 중도 중지 시, 이 시간 미만이면 기록하지 않고 버린다.
     public static let minimumRecordedSeconds = 60
@@ -144,7 +148,7 @@ public struct TimerEngine: Equatable, Sendable {
         // 일시정지한 채로 오래 방치했다가 중지한 경우, 캘린더 이벤트(§7)가 몇 시간짜리로
         // 남지 않도록 종료 시각을 '멈춘 순간' 으로 잡는다.
         let endAt = state.pausedAt ?? now
-        running = nil
+        returnToIdle()
 
         guard actual >= Self.minimumRecordedSeconds else { return nil }
 
@@ -170,7 +174,7 @@ public struct TimerEngine: Equatable, Sendable {
               let endAt = expectedEndDate,
               now >= endAt else { return nil }
 
-        running = nil
+        returnToIdle()
 
         return SessionRecord(
             id: state.sessionID,
@@ -189,6 +193,18 @@ public struct TimerEngine: Equatable, Sendable {
     }
 
     // MARK: -
+
+    /// 세션을 끝내고 쉬는 상태로 돌아간다.
+    ///
+    /// 다이얼은 방금 끝난 세션의 설정 시간을 그대로 가리키는데(§6-3), 한 가지만 손본다.
+    /// 최대값이 줄어든 버전으로 올라온 뒤 되살린 옛 세션은 한 바퀴를 넘는 설정 시간을
+    /// 들고 있을 수 있다. **세션 자체는 원래 길이로 끝까지 간다** — 돌던 세션을 자르면
+    /// 기록이 줄어든다. 다만 쉬는 다이얼까지 그 값을 물려받으면, 다이얼로는 맞출 수 없는
+    /// 시간이 숫자에 남아 그대로 다시 시작된다.
+    private mutating func returnToIdle() {
+        running = nil
+        plannedSeconds = min(plannedSeconds, Self.maximumMinutes * 60)
+    }
 
     private static func clamped(minutes: Int) -> Int {
         min(maximumMinutes, max(minimumMinutes, minutes))
