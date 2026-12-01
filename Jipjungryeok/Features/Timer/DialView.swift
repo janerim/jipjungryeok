@@ -3,7 +3,7 @@ import FocusCore
 
 /// §4.1 원형 다이얼.
 ///
-/// 12시 방향이 0, 시계방향으로 한 바퀴가 `TimerEngine.maximumMinutes`(90분).
+/// 12시 방향이 0, 시계방향으로 한 바퀴가 `TimerEngine.maximumMinutes`(60분).
 /// 그려지는 지름은 `diameter` 이지만 뷰의 실제 크기는 사방으로 `Metrics.dialHitSlop`
 /// 만큼 넓다. §4.0 의 "다이얼 영역 = 반지름 + 40pt" 가 이 여백이며, 그 안에서
 /// 시작한 드래그는 `highPriorityGesture` 로 페이지 스와이프를 이긴다.
@@ -134,7 +134,7 @@ struct DialView: View {
 
     /// 1분마다 실눈금, 5분마다 중간, 15분마다 굵고 길게 (라벨이 붙는 자리).
     ///
-    /// 세 단계로 나누는 것이 핵심이다. 90개를 같은 굵기로 그리면 정말 회색 띠가 되지만,
+    /// 세 단계로 나누는 것이 핵심이다. 60개를 같은 굵기로 그리면 정말 회색 띠가 되지만,
     /// 위계가 있으면 눈은 15분 단위를 먼저 읽고 그 사이를 1분 눈금으로 센다.
     /// 손목시계 문자판이 쓰는 방식이다.
     ///
@@ -165,7 +165,7 @@ struct DialView: View {
         return (minorTickLength * 0.5, 0.75, 0.45)
     }
 
-    /// 0, 15, 30, 45, 60, 75
+    /// 0, 15, 30, 45 — 60 은 한 바퀴를 돌아 0 과 같은 자리라 따로 적지 않는다.
     private var tickLabels: some View {
         ForEach(Array(stride(from: 0, to: TimerEngine.maximumMinutes, by: Self.labelInterval)), id: \.self) { minute in
             Text("\(minute)")
@@ -233,7 +233,7 @@ struct DialView: View {
         DialView(
             diameter: 260,
             phase: .idle,
-            fraction: 25.0 / 90.0,
+            fraction: 25.0 / Double(TimerEngine.maximumMinutes),
             onDragBegan: {},
             onMinutesChanged: { _ in },
             onDragEnded: {},
@@ -249,7 +249,7 @@ struct DialView: View {
         DialView(
             diameter: 260,
             phase: .paused,
-            fraction: 12.0 / 90.0,
+            fraction: 12.0 / Double(TimerEngine.maximumMinutes),
             onDragBegan: {},
             onMinutesChanged: { _ in },
             onDragEnded: {},

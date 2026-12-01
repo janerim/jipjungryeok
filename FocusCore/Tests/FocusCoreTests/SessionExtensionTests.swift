@@ -45,12 +45,12 @@ final class SessionExtensionTests: XCTestCase {
     }
 
     /// 시트를 띄워 놓고 자리를 비웠을 수 있다. 상한이 없으면 하룻밤이 통째로 들어간다.
-    func testExtensionIsCappedAtNinetyMinutes() {
+    func testExtensionIsCappedAtSixtyMinutes() {
         let saved = end.addingTimeInterval(10 * 60 * 60)
-        XCTAssertEqual(SessionExtension.extraSeconds(originalEnd: end, savedAt: saved), 90 * 60)
+        XCTAssertEqual(SessionExtension.extraSeconds(originalEnd: end, savedAt: saved), 60 * 60)
         XCTAssertEqual(
             SessionExtension.extendedEnd(originalEnd: end, savedAt: saved),
-            end.addingTimeInterval(90 * 60)
+            end.addingTimeInterval(60 * 60)
         )
     }
 
